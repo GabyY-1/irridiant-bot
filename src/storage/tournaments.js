@@ -186,8 +186,9 @@ async function finishTournament(guildId, tournamentNumber) {
     const totals = new Map();
     for (const row of rows || []) {
         const player = Array.isArray(row.players) ? row.players[0] : row.players;
+        const kills = Number(row.kills || 0);
         const placementPoints = getPlacementPoints(Number(row.placement));
-        const killPoints = Number(row.kills || 0) * 2;
+        const killPoints = kills * 2;
         const totalPoints = placementPoints + killPoints;
 
         const { error: scoreError } = await supabase
@@ -206,10 +207,14 @@ async function finishTournament(guildId, tournamentNumber) {
             playerId: row.player_id,
             username: player.username || player.playfab_id,
             kills: 0,
+            killPoints: 0,
+            placementPoints: 0,
             points: 0
         };
 
-        current.kills += Number(row.kills || 0);
+        current.kills += kills;
+        current.killPoints += killPoints;
+        current.placementPoints += placementPoints;
         current.points += totalPoints;
         totals.set(row.player_id, current);
     }
