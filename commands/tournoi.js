@@ -77,24 +77,35 @@ module.exports = {
             const tournamentNumber = interaction.options.getInteger('tournoi', true);
             const channel = interaction.options.getChannel('salon', true);
             const result = await finishTournament(interaction.guildId, tournamentNumber);
+            const pageSize = 25;
 
-            const lines = result.leaderboard.slice(0, 25).map((player, index) => {
-                return '**' + (index + 1) + '.** ' + player.username + ' · ' + player.points + ' pts';
-            });
+            for (let offset = 0; offset < result.leaderboard.length; offset += pageSize) {
+                const page = result.leaderboard.slice(offset, offset + pageSize);
+                const lines = page.map((player, index) => {
+                    const rank = offset + index + 1;
+                    return '**' + rank + '.** ' + player.username + ' · ' + player.points + ' pts';
+                });
 
-            const embed = new EmbedBuilder()
-                .setColor('#424242')
-                .setTitle(result.tournament.name)
-                .setDescription(lines.join('\n'))
-                .addFields({
-                    name: 'Participants',
-                    value: String(result.participantCount),
-                    inline: true
-                })
-                .setFooter({ text: 'Leaderboard final IRRIDIANT' })
-                .setTimestamp();
+                const embed = new EmbedBuilder()
+                    .setColor('#424242')
+                    .setTitle(result.tournament.name)
+                    .setDescription(lines.join('\n'))
+                    .setTimestamp();
 
-            await channel.send({ embeds: [embed] });
+                if (offset === 0) {
+                    embed.addFields({
+                        name: 'Participants',
+                        value: String(result.participantCount),
+                        inline: true
+                    });
+                    embed.setFooter({ text: 'Leaderboard final IRRIDIANT' });
+                } else {
+                    embed.setFooter({ text: 'Suite du leaderboard' });
+                }
+
+                await channel.send({ embeds: [embed] });
+            }
+
             await interaction.editReply('Le tournoi **' + result.tournament.name + '** est terminé. Le leaderboard a été publié dans ' + channel.toString() + '.');
         }
     }
