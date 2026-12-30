@@ -20,20 +20,7 @@ function rankLabel(value) {
     return value ? '#' + formatNumber(value) : '—';
 }
 
-async function getAvatarData(url) {
-    try {
-        const response = await fetch(url);
-        if (!response.ok) return null;
-
-        const buffer = Buffer.from(await response.arrayBuffer());
-        return 'data:image/png;base64,' + buffer.toString('base64');
-    } catch {
-        return null;
-    }
-}
-
 async function createProfileImage({ user, stats }) {
-    const avatar = await getAvatarData(user.avatarURL);
     const gameName = escapeXml(user.gameName || user.playfabId || 'Joueur');
     const initials = escapeXml(
         (user.gameName || user.playfabId || 'IR')
@@ -54,16 +41,12 @@ async function createProfileImage({ user, stats }) {
     const wins = formatNumber(stats.tournamentsWon);
     const barWidth = 870 * winPercentage / 100;
     const barLabelX = 200 + Math.max(0, barWidth / 2);
-    const avatarElement = avatar
-        ? '<image href="' + avatar + '" x="48" y="40" width="160" height="160" preserveAspectRatio="xMidYMid slice" clip-path="url(#avatarClip)"/>'
-        : '<text x="128" y="143" text-anchor="middle" font-size="64" font-weight="800">' + initials + '</text>';
 
     const svg = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Arial, sans-serif" fill="#fff">',
-        '<defs><clipPath id="avatarClip"><rect x="48" y="40" width="160" height="160" rx="20"/></clipPath></defs>',
         '<rect width="1280" height="720" rx="24" fill="#000"/>',
         '<rect x="48" y="40" width="160" height="160" rx="20" fill="#292929"/>',
-        avatarElement,
+        '<text x="128" y="143" text-anchor="middle" font-size="64" font-weight="800">' + initials + '</text>',
         '<text x="240" y="130" font-size="62" font-weight="800">' + gameName + '</text>',
         '<rect x="48" y="232" width="1184" height="3" fill="#fff"/>',
         '<text x="48" y="288" font-size="26" font-weight="700">Statistiques</text>',
