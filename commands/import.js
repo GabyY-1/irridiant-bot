@@ -22,7 +22,7 @@ module.exports = {
         }
 
         const tournamentId = interaction.options.getInteger('tournoi', true);
-        const tournament = getTournament(interaction.guildId, tournamentId);
+        const tournament = await getTournament(interaction.guildId, tournamentId);
         if (!tournament) {
             await interaction.reply({ content: `Le tournoi n°${tournamentId} n’existe pas sur ce serveur.`, flags: MessageFlags.Ephemeral });
             return;
@@ -76,7 +76,7 @@ module.exports = {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
         const tournamentId = Number(tournamentIdText);
-        const tournament = getTournament(guildId, tournamentId);
+        const tournament = await getTournament(guildId, tournamentId);
         if (!tournament) {
             await interaction.editReply(`Le tournoi n°${tournamentId} n’existe plus.`);
             return;
@@ -145,10 +145,10 @@ module.exports = {
 
         parsedMatches.sort((a, b) => a.number - b.number);
         for (const match of parsedMatches) {
-            addTournamentMatch(guildId, tournamentId, { ...match, importedBy: interaction.user.id });
+            await addTournamentMatch(guildId, tournamentId, match);
         }
 
-        const updatedTournament = getTournament(guildId, tournamentId);
+        const updatedTournament = await getTournament(guildId, tournamentId);
         const uniquePlayers = new Set(parsedMatches.flatMap(match => match.players.map(player => player.playfabId)));
         const embed = new EmbedBuilder()
             .setColor('#424242')
