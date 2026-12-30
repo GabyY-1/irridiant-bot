@@ -1,4 +1,10 @@
-const { Client, Collection, GatewayIntentBits } = require('discord.js');
+const {
+    Client,
+    Collection,
+    GatewayIntentBits,
+    Events,
+    MessageFlags
+} = require('discord.js');
 const fs = require('node:fs');
 const path = require('node:path');
 require('dotenv').config();
@@ -25,31 +31,46 @@ for (const file of commandFiles) {
     client.commands.set(command.data.name, command);
 }
 
-client.once('ready', () => {
-    console.log(`Connecté en tant que ${client.user.tag}`);
+client.once(Events.ClientReady, readyClient => {
+    console.log(`Connecté en tant que ${readyClient.user.tag}`);
     console.log(`${client.commands.size} commande(s) chargée(s).`);
 });
 
-client.on('interactionCreate', async interaction => {
-    if (!interaction.isChatInputCommand()) return;
-
-    const command = client.commands.get(interaction.commandName);
-    if (!command) return;
-
+client.on(Events.InteractionCreate, async interaction => {
     try {
-        await command.execute(interaction, client);
+        if (interaction.isChatInputCommand()) {
+            const command = client.commands.get(interaction.commandName);
+            if (!command) return;
+
+            await command.execute(interaction, client);
+            return;
+        }
+
+        if (interaction.isModalSubmit()) {
+            const importCommand = client.commands.get('import');
+
+            if (
+                importCommand
+                && typeof importCommand.handleModal === 'function'
+                && interaction.customId.startsWith('import_result:')
+            ) {
+                await importCommand.handleModal(interaction);
+            }
+        }
     } catch (error) {
-        console.error(`Erreur avec la commande /${interaction.commandName} :`, error);
+        console.error('Erreur lors du traitement d’une interaction :', error);
 
         const response = {
-            content: 'Une erreur est survenue lors de l’exécution de cette commande.',
-            ephemeral: true
+            content: 'Une erreur est survenue. Vérifie les informations et réessaie.',
+            flags: MessageFlags.Ephemeral
         };
 
-        if (interaction.replied || interaction.deferred) {
-            await interaction.followUp(response);
-        } else {
-            await interaction.reply(response);
+        if (interaction.isRepliable()) {
+            if (interaction.replied || interaction.deferred) {
+                await interaction.followUp(response).catch(console.error);
+            } else {
+                await interaction.reply(response).catch(console.error);
+            }
         }
     }
 });
