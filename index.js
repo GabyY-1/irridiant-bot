@@ -56,6 +56,19 @@ client.on(Events.InteractionCreate, async interaction => {
             ) {
                 await importCommand.handleModal(interaction);
             }
+            return;
+        }
+
+        if (interaction.isStringSelectMenu() || interaction.isButton()) {
+            const profileCommand = client.commands.get('profile');
+
+            if (
+                profileCommand
+                && typeof profileCommand.handleComponent === 'function'
+                && interaction.customId.startsWith('profile_')
+            ) {
+                await profileCommand.handleComponent(interaction);
+            }
         }
     } catch (error) {
         console.error('Erreur lors du traitement d’une interaction :', error);
