@@ -1,64 +1,30 @@
 const {
     SlashCommandBuilder,
     AttachmentBuilder,
-    ActionRowBuilder,
-    StringSelectMenuBuilder,
-    ButtonBuilder,
-    ButtonStyle,
     MessageFlags
 } = require('discord.js');
 const { getSupabase } = require('../src/services/supabase');
 const { createProfileImage } = require('../src/utils/profileImage');
 
-const PAGE_SIZE = 25;
-
-async function getPlayers() {
-    const { data, error } = await getSupabase()
+async function getPlayerChoices(interaction) {
+    const focused = interaction.options.getFocused().trim();
+    let query = getSupabase()
         .from('players')
         .select('id, playfab_id, username')
-        .order('username', { ascending: true });
+        .order('username', { ascending: true })
+        .limit(25);
 
-    if (error) throw error;
-    return data || [];
-}
-
-function buildPlayerMenu(players, page, userId) {
-    const pageCount = Math.max(1, Math.ceil(players.length / PAGE_SIZE));
-    const safePage = Math.min(Math.max(0, page), pageCount - 1);
-    const pagePlayers = players.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
-
-    const select = new StringSelectMenuBuilder()
-        .setCustomId('profile_select:' + userId)
-        .setPlaceholder('Choisis un pseudo en jeu')
-        .setMinValues(1)
-        .setMaxValues(1)
-        .addOptions(pagePlayers.map(player => ({
-            label: (player.username || player.playfab_id).slice(0, 100),
-            description: ('PlayFab : ' + player.playfab_id).slice(0, 100),
-            value: String(player.id)
-        })));
-
-    const rows = [new ActionRowBuilder().addComponents(select)];
-
-    if (pageCount > 1) {
-        rows.push(new ActionRowBuilder().addComponents(
-            new ButtonBuilder()
-                .setCustomId('profile_page:' + userId + ':' + (safePage - 1))
-                .setLabel('Précédent')
-                .setStyle(ButtonStyle.Secondary)
-                .setDisabled(safePage === 0),
-            new ButtonBuilder()
-                .setCustomId('profile_page:' + userId + ':' + (safePage + 1))
-                .setLabel('Suivant')
-                .setStyle(ButtonStyle.Secondary)
-                .setDisabled(safePage >= pageCount - 1)
-        ));
+    if (focused) {
+        query = query.ilike('username', '%' + focused.replace(/[%_,]/g, '') + '%');
     }
 
-    return {
-        content: 'Sélectionne le joueur dont tu veux consulter le profil. Page ' + (safePage + 1) + '/' + pageCount + '.',
-        components: rows
-    };
+    const { data, error } = await query;
+    if (error) throw error;
+
+    return (data || []).map(player => ({
+        name: (player.username || player.playfab_id).slice(0, 100),
+        value: String(player.id)
+    }));
 }
 
 async function showSelectedProfile(interaction, playerId) {
@@ -71,10 +37,7 @@ async function showSelectedProfile(interaction, playerId) {
 
     if (playerError) throw playerError;
     if (!player) {
-        await interaction.editReply({
-            content: 'Ce joueur est introuvable.',
-            components: []
-        });
+        await interaction.editReply('Ce joueur est introuvable.');
         return;
     }
 
@@ -110,7 +73,6 @@ async function showSelectedProfile(interaction, playerId) {
 
     await interaction.editReply({
         content: 'Profil de **' + (player.username || player.playfab_id) + '**',
-        components: [],
         files: [new AttachmentBuilder(image, { name: 'profile.png' })]
     });
 }
@@ -118,39 +80,23 @@ async function showSelectedProfile(interaction, playerId) {
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('profile')
-        .setDescription('Recherche le profil d’un joueur.'),
+        .setDescription('Affiche le profil d’un joueur.')
+        .addStringOption(option =>
+            option
+                .setName('joueur')
+                .setDescription('Le joueur dont tu veux consulter le profil.')
+                .setRequired(true)
+                .setAutocomplete(true)
+        ),
+
+    async autocomplete(interaction) {
+        const choices = await getPlayerChoices(interaction);
+        await interaction.respond(choices);
+    },
 
     async execute(interaction) {
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-        const players = await getPlayers();
-
-        if (players.length === 0) {
-            await interaction.editReply('Aucun joueur n’est encore enregistré.');
-            return;
-        }
-
-        await interaction.editReply(buildPlayerMenu(players, 0, interaction.user.id));
-    },
-
-    async handleComponent(interaction) {
-        const [action, ownerId, pageText] = interaction.customId.split(':');
-        if (interaction.user.id !== ownerId) {
-            await interaction.reply({
-                content: 'Ce menu appartient à une autre personne.',
-                flags: MessageFlags.Ephemeral
-            });
-            return;
-        }
-
-        if (action === 'profile_page') {
-            const players = await getPlayers();
-            await interaction.update(buildPlayerMenu(players, Number(pageText), ownerId));
-            return;
-        }
-
-        if (action === 'profile_select') {
-            await interaction.deferUpdate();
-            await showSelectedProfile(interaction, interaction.values[0]);
-        }
+        const playerId = interaction.options.getString('joueur', true);
+        await showSelectedProfile(interaction, playerId);
     }
 };
