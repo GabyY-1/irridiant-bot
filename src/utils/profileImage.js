@@ -39,7 +39,8 @@ async function createProfileImage({ user, stats }) {
 
     const winPercentage = Math.max(0, Math.min(100, Number(stats.winPercentage) || 0));
     const wins = formatNumber(stats.tournamentsWon);
-    const barWidth = 870 * winPercentage / 100;
+    const maxBarWidth = 800;
+    const barWidth = maxBarWidth * winPercentage / 100;
     const barLabelX = 200 + Math.max(0, barWidth / 2);
 
     const svg = [
@@ -84,10 +85,10 @@ async function createProfileImage({ user, stats }) {
         '<rect x="680" y="485" width="552" height="1"/>',
         '</g>',
         '<text x="48" y="665" font-size="26">% Victoire</text>',
-        '<rect x="200" y="642" width="870" height="28" rx="10" fill="none" stroke="#fff" stroke-width="2"/>',
+        '<rect x="200" y="642" width="' + maxBarWidth + '" height="28" rx="10" fill="none" stroke="#fff" stroke-width="2"/>',
         '<rect x="200" y="642" width="' + barWidth + '" height="28" rx="10" fill="#fff"/>',
-        '<text x="' + barLabelX + '" y="663" text-anchor="middle" font-size="21" font-weight="800" fill="' + (barWidth > 0 ? '#000' : '#fff') + '">' + wins + '</text>',
-        '<text x="1232" y="670" text-anchor="end" font-size="42" font-weight="800">' + formatNumber(winPercentage, 1) + ' %</text>',
+        '<text x="' + barLabelX + '" y="663" text-anchor="middle" font-size="18" font-weight="800" fill="' + (barWidth > 0 ? '#000' : '#fff') + '">' + wins + '</text>',
+        '<text x="1232" y="670" text-anchor="end" font-size="34" font-weight="800">' + formatNumber(winPercentage, 1) + ' %</text>',
         '</svg>'
     ].join('');
 
