@@ -8,6 +8,7 @@ const {
     MessageFlags
 } = require('discord.js');
 const { getSupabase } = require('../src/services/supabase');
+const { getPlayFabAvatar } = require('../src/services/playfab');
 const { createProfileImage } = require('../src/utils/profileImage');
 
 const PAGE_SIZE = 25;
@@ -86,6 +87,8 @@ async function showSelectedProfile(interaction, playerId) {
 
     if (statsError) throw statsError;
 
+    const avatarURL = await getPlayFabAvatar(player.playfab_id);
+
     const profileStats = {
         tournamentsPlayed: Number(stats?.tournaments_played || 0),
         totalKills: Number(stats?.total_kills || 0),
@@ -102,7 +105,7 @@ async function showSelectedProfile(interaction, playerId) {
 
     const image = await createProfileImage({
         user: {
-            avatarURL: null,
+            avatarURL,
             gameName: player.username || player.playfab_id,
             playfabId: player.playfab_id
         },
