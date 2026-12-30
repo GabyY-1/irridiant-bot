@@ -230,8 +230,7 @@ async function finishTournament(guildId, tournamentNumber) {
 
     if (closeError) throw closeError;
 
-    const winningPoints = leaderboard[0].points;
-    const winners = leaderboard.filter(player => player.points === winningPoints);
+    const winners = [leaderboard[0]];
 
     const { error: clearWinnersError } = await supabase
         .from('tournament_winners')
