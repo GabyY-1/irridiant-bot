@@ -35,6 +35,13 @@ async function deployCommands() {
     try {
         console.log(`Déploiement de ${commands.length} commande(s)...`);
 
+        // Supprime les anciennes commandes globales pour éviter les doublons obsolètes.
+        await rest.put(
+            Routes.applicationCommands(process.env.CLIENT_ID),
+            { body: [] }
+        );
+
+        // Remplace entièrement les commandes du serveur par celles du dossier commands.
         await rest.put(
             Routes.applicationGuildCommands(
                 process.env.CLIENT_ID,
@@ -43,7 +50,7 @@ async function deployCommands() {
             { body: commands }
         );
 
-        console.log('Commandes enregistrées avec succès.');
+        console.log('Commandes du serveur mises à jour avec succès.');
     } catch (error) {
         console.error('Impossible de déployer les commandes :', error);
         process.exitCode = 1;
