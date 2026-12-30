@@ -38,6 +38,14 @@ client.once(Events.ClientReady, readyClient => {
 
 client.on(Events.InteractionCreate, async interaction => {
     try {
+        if (interaction.isAutocomplete()) {
+            const command = client.commands.get(interaction.commandName);
+            if (command && typeof command.autocomplete === 'function') {
+                await command.autocomplete(interaction);
+            }
+            return;
+        }
+
         if (interaction.isChatInputCommand()) {
             const command = client.commands.get(interaction.commandName);
             if (!command) return;
@@ -55,19 +63,6 @@ client.on(Events.InteractionCreate, async interaction => {
                 && interaction.customId.startsWith('import_result:')
             ) {
                 await importCommand.handleModal(interaction);
-            }
-            return;
-        }
-
-        if (interaction.isStringSelectMenu() || interaction.isButton()) {
-            const profileCommand = client.commands.get('profile');
-
-            if (
-                profileCommand
-                && typeof profileCommand.handleComponent === 'function'
-                && interaction.customId.startsWith('profile_')
-            ) {
-                await profileCommand.handleComponent(interaction);
             }
         }
     } catch (error) {
