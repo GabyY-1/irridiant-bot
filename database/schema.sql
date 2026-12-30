@@ -71,12 +71,11 @@ CREATE INDEX IF NOT EXISTS idx_results_player ON public.player_match_results(pla
 CREATE INDEX IF NOT EXISTS idx_results_match ON public.player_match_results(match_id);
 CREATE INDEX IF NOT EXISTS idx_winners_player ON public.tournament_winners(player_id);
 
-CREATE OR REPLACE VIEW public.player_guild_statistics
+CREATE OR REPLACE VIEW public.player_statistics
 WITH (security_invoker = TRUE)
 AS
 WITH tournament_player_totals AS (
     SELECT
-        t.guild_id,
         t.id AS tournament_id,
         p.id AS player_id,
         p.playfab_id,
@@ -87,11 +86,10 @@ WITH tournament_player_totals AS (
     JOIN public.players p ON p.id = r.player_id
     JOIN public.matches m ON m.id = r.match_id
     JOIN public.tournaments t ON t.id = m.tournament_id
-    GROUP BY t.guild_id, t.id, p.id, p.playfab_id, p.username
+    GROUP BY t.id, p.id, p.playfab_id, p.username
 ),
 player_totals AS (
     SELECT
-        guild_id,
         player_id,
         MAX(playfab_id) AS playfab_id,
         MAX(username) AS username,
@@ -101,28 +99,25 @@ player_totals AS (
         ROUND(AVG(tournament_kills)::NUMERIC, 1) AS average_kills,
         ROUND(AVG(tournament_points)::NUMERIC, 1) AS average_points
     FROM tournament_player_totals
-    GROUP BY guild_id, player_id
+    GROUP BY player_id
 ),
 player_wins AS (
     SELECT
-        t.guild_id,
         w.player_id,
         COUNT(DISTINCT w.tournament_id)::INTEGER AS tournaments_won
     FROM public.tournament_winners w
-    JOIN public.tournaments t ON t.id = w.tournament_id
-    GROUP BY t.guild_id, w.player_id
+    GROUP BY w.player_id
 ),
 ranked_players AS (
     SELECT
         pt.*,
         COALESCE(pw.tournaments_won, 0)::INTEGER AS tournaments_won,
-        RANK() OVER (PARTITION BY pt.guild_id ORDER BY pt.total_points DESC) AS rank_points,
-        RANK() OVER (PARTITION BY pt.guild_id ORDER BY pt.average_points DESC) AS rank_average_points,
-        RANK() OVER (PARTITION BY pt.guild_id ORDER BY pt.total_kills DESC) AS rank_kills,
-        RANK() OVER (PARTITION BY pt.guild_id ORDER BY pt.average_kills DESC) AS rank_average_kills
+        RANK() OVER (ORDER BY pt.total_points DESC) AS rank_points,
+        RANK() OVER (ORDER BY pt.average_points DESC) AS rank_average_points,
+        RANK() OVER (ORDER BY pt.total_kills DESC) AS rank_kills,
+        RANK() OVER (ORDER BY pt.average_kills DESC) AS rank_average_kills
     FROM player_totals pt
-    LEFT JOIN player_wins pw
-        ON pw.guild_id = pt.guild_id AND pw.player_id = pt.player_id
+    LEFT JOIN player_wins pw ON pw.player_id = pt.player_id
 )
 SELECT
     *,
