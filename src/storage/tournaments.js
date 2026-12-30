@@ -178,7 +178,7 @@ async function finishTournament(guildId, tournamentNumber) {
 
     const { data: rows, error: resultsError } = await supabase
         .from('player_match_results')
-        .select('player_id, kills, total_points, players!inner(id, playfab_id, username)')
+        .select('id, player_id, kills, placement, players!inner(id, playfab_id, username)')
         .in('match_id', matchIds);
 
     if (resultsError) throw resultsError;
@@ -186,6 +186,20 @@ async function finishTournament(guildId, tournamentNumber) {
     const totals = new Map();
     for (const row of rows || []) {
         const player = Array.isArray(row.players) ? row.players[0] : row.players;
+        const placementPoints = getPlacementPoints(Number(row.placement));
+        const killPoints = Number(row.kills || 0) * 2;
+        const totalPoints = placementPoints + killPoints;
+
+        const { error: scoreError } = await supabase
+            .from('player_match_results')
+            .update({
+                placement_points: placementPoints,
+                kill_points: killPoints,
+                total_points: totalPoints
+            })
+            .eq('id', row.id);
+
+        if (scoreError) throw scoreError;
         if (!player) continue;
 
         const current = totals.get(row.player_id) || {
@@ -196,7 +210,7 @@ async function finishTournament(guildId, tournamentNumber) {
         };
 
         current.kills += Number(row.kills || 0);
-        current.points += Number(row.total_points || 0);
+        current.points += totalPoints;
         totals.set(row.player_id, current);
     }
 
