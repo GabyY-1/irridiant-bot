@@ -159,7 +159,7 @@ module.exports = {
                 { name: 'Parties', value: parsedMatches.map(match => `#${match.number}`).join(', '), inline: true },
                 { name: 'Joueurs enregistrés', value: String(uniquePlayers.size), inline: true }
             )
-            .setFooter({ text: 'Le barème de points reste en attente de validation.' });
+            .setFooter({ text: 'Barème officiel : points de placement + 2 points par kill.' });
         await interaction.editReply({ embeds: [embed] });
     }
 };
