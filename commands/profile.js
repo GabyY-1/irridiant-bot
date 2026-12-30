@@ -8,43 +8,12 @@ const { createProfileImage } = require('../src/utils/profileImage');
 module.exports = {
     data: new SlashCommandBuilder()
         .setName('profile')
-        .setDescription('Affiche ton profil compétitif.')
-        .addStringOption(option => option
-            .setName('playfab_id')
-            .setDescription('À renseigner une seule fois pour lier ton compte.')
-            .setMinLength(16)
-            .setMaxLength(16)
-            .setRequired(false)),
+        .setDescription('Affiche ton profil compétitif.'),
 
     async execute(interaction) {
         await interaction.deferReply();
 
         const supabase = getSupabase();
-        const playfabId = interaction.options.getString('playfab_id');
-
-        if (playfabId) {
-            if (!/^[a-f0-9]{16}$/i.test(playfabId)) {
-                await interaction.editReply({
-                    content: 'Le PlayFab ID doit contenir exactement 16 caractères hexadécimaux.'
-                });
-                return;
-            }
-
-            const { error } = await supabase
-                .from('players')
-                .upsert({
-                    discord_id: interaction.user.id,
-                    playfab_id: playfabId.toUpperCase()
-                }, { onConflict: 'discord_id' });
-
-            if (error) {
-                console.error('Erreur lors de la liaison du profil :', error);
-                await interaction.editReply({
-                    content: 'Impossible de lier ce PlayFab ID. Il est peut-être déjà associé à un autre compte Discord.'
-                });
-                return;
-            }
-        }
 
         const { data: player, error: playerError } = await supabase
             .from('players')
@@ -56,7 +25,7 @@ module.exports = {
 
         if (!player) {
             await interaction.editReply({
-                content: 'Ton profil n’est pas encore lié. Utilise /profile avec le paramètre playfab_id pour le lier.'
+                content: 'Aucun profil n’est encore associé à ton compte Discord.'
             });
             return;
         }
