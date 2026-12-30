@@ -10,7 +10,7 @@ function parseSarExport(content) {
         if (/^pID\s+/i.test(line)) continue;
 
         const match = line.match(
-            /^(-?\d+)\s+(.+?)\s+([a-f0-9]{16})\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s*$/
+            /^(-?\d+)\s+(.+?)\s+([a-f0-9]{16})\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s*$/i
         );
 
         if (!match || !PLAYFAB_ID_PATTERN.test(match[3])) {
