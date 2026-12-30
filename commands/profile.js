@@ -79,9 +79,8 @@ async function showSelectedProfile(interaction, playerId) {
     }
 
     const { data: stats, error: statsError } = await supabase
-        .from('player_guild_statistics')
+        .from('player_statistics')
         .select('tournaments_played, total_kills, total_points, average_kills, average_points, tournaments_won, win_percentage, rank_points, rank_average_points, rank_kills, rank_average_kills')
-        .eq('guild_id', interaction.guildId)
         .eq('player_id', player.id)
         .maybeSingle();
 
