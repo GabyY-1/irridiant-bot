@@ -163,10 +163,37 @@ async function recordTournamentWinners(guildId, tournamentNumber, playfabIds, re
         throw new Error('Un ou plusieurs PlayFab ID ne sont pas connus. Ils doivent apparaître dans un import de résultats.');
     }
 
-    await supabase
+    const { data: tournamentMatches, error: matchesError } = await supabase
+        .from('matches')
+        .select('id')
+        .eq('tournament_id', tournament.databaseId);
+
+    if (matchesError) throw matchesError;
+
+    const matchIds = (tournamentMatches || []).map(match => match.id);
+    if (matchIds.length === 0) {
+        throw new Error('Ce tournoi ne contient aucune partie importée.');
+    }
+
+    const { data: participants, error: participantsError } = await supabase
+        .from('player_match_results')
+        .select('player_id')
+        .in('match_id', matchIds)
+        .in('player_id', players.map(player => player.id));
+
+    if (participantsError) throw participantsError;
+
+    const participantIds = new Set((participants || []).map(row => row.player_id));
+    if (players.some(player => !participantIds.has(player.id))) {
+        throw new Error('Tous les gagnants doivent avoir participé à au moins une partie de ce tournoi.');
+    }
+
+    const { error: deleteError } = await supabase
         .from('tournament_winners')
         .delete()
         .eq('tournament_id', tournament.databaseId);
+
+    if (deleteError) throw deleteError;
 
     const { error } = await supabase
         .from('tournament_winners')
