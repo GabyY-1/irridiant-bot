@@ -1,7 +1,6 @@
 const {
     SlashCommandBuilder,
-    AttachmentBuilder,
-    MessageFlags
+    AttachmentBuilder
 } = require('discord.js');
 const { getSupabase } = require('../src/services/supabase');
 const { createProfileImage } = require('../src/utils/profileImage');
@@ -95,7 +94,7 @@ module.exports = {
     },
 
     async execute(interaction) {
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        await interaction.deferReply();
         const playerId = interaction.options.getString('joueur', true);
         await showSelectedProfile(interaction, playerId);
     }
