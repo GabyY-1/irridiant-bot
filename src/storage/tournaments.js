@@ -117,7 +117,7 @@ async function addTournamentMatch(guildId, tournamentNumber, match) {
 
     if (matchError) throw matchError;
 
-    const results = match.players.map(player => ({
+    const results = [...uniquePlayers.values()].map(player => ({
         match_id: savedMatch.id,
         player_id: playerIds.get(player.playfabId),
         kills: player.kills,
