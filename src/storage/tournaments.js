@@ -18,6 +18,18 @@ function formatTournament(row) {
     };
 }
 
+function getPlacementPoints(placement) {
+    if (placement === 1) return 25;
+    if (placement === 2) return 20;
+    if (placement === 3) return 15;
+    if (placement >= 4 && placement <= 5) return 10;
+    if (placement >= 6 && placement <= 10) return 5;
+    if (placement >= 11 && placement <= 20) return 3;
+    if (placement >= 21 && placement <= 30) return 2;
+    if (placement >= 31 && placement <= 40) return 1;
+    return 0;
+}
+
 async function getTournament(guildId, tournamentNumber) {
     const { data, error } = await getSupabase()
         .from('tournaments')
@@ -117,16 +129,21 @@ async function addTournamentMatch(guildId, tournamentNumber, match) {
 
     if (matchError) throw matchError;
 
-    const results = [...uniquePlayers.values()].map(player => ({
-        match_id: savedMatch.id,
-        player_id: playerIds.get(player.playfabId),
-        kills: player.kills,
-        placement: player.placement,
-        true_score: player.trueScore,
-        placement_points: 0,
-        kill_points: 0,
-        total_points: 0
-    }));
+    const results = [...uniquePlayers.values()].map(player => {
+        const placementPoints = getPlacementPoints(player.placement);
+        const killPoints = player.kills * 2;
+
+        return {
+            match_id: savedMatch.id,
+            player_id: playerIds.get(player.playfabId),
+            kills: player.kills,
+            placement: player.placement,
+            true_score: player.trueScore,
+            placement_points: placementPoints,
+            kill_points: killPoints,
+            total_points: placementPoints + killPoints
+        };
+    });
 
     const { error: resultsError } = await supabase
         .from('player_match_results')
@@ -140,86 +157,89 @@ async function addTournamentMatch(guildId, tournamentNumber, match) {
     return getTournament(guildId, tournamentNumber);
 }
 
-async function recordTournamentWinners(guildId, tournamentNumber, playfabIds, recordedBy) {
+async function finishTournament(guildId, tournamentNumber) {
     const supabase = getSupabase();
     const tournament = await getTournament(guildId, tournamentNumber);
 
     if (!tournament) throw new Error('Tournoi introuvable.');
-    if (tournament.status !== 'closed') {
-        throw new Error('Ferme le tournoi avant d’enregistrer ses gagnants.');
-    }
+    if (tournament.status !== 'open') throw new Error('Ce tournoi est déjà terminé.');
 
-    const normalizedIds = [...new Set(playfabIds.map(id => id.trim().toUpperCase()).filter(Boolean))];
-    if (normalizedIds.length === 0) throw new Error('Aucun PlayFab ID fourni.');
-
-    const { data: players, error: playersError } = await supabase
-        .from('players')
-        .select('id, playfab_id')
-        .in('playfab_id', normalizedIds);
-
-    if (playersError) throw playersError;
-
-    if ((players || []).length !== normalizedIds.length) {
-        throw new Error('Un ou plusieurs PlayFab ID ne sont pas connus. Ils doivent apparaître dans un import de résultats.');
-    }
-
-    const { data: tournamentMatches, error: matchesError } = await supabase
+    const { data: matches, error: matchesError } = await supabase
         .from('matches')
         .select('id')
         .eq('tournament_id', tournament.databaseId);
 
     if (matchesError) throw matchesError;
+    const matchIds = (matches || []).map(match => match.id);
 
-    const matchIds = (tournamentMatches || []).map(match => match.id);
     if (matchIds.length === 0) {
-        throw new Error('Ce tournoi ne contient aucune partie importée.');
+        throw new Error('Impossible de terminer un tournoi sans partie importée.');
     }
 
-    const { data: participants, error: participantsError } = await supabase
+    const { data: rows, error: resultsError } = await supabase
         .from('player_match_results')
-        .select('player_id')
-        .in('match_id', matchIds)
-        .in('player_id', players.map(player => player.id));
+        .select('player_id, kills, total_points, players!inner(id, playfab_id, username)')
+        .in('match_id', matchIds);
 
-    if (participantsError) throw participantsError;
+    if (resultsError) throw resultsError;
 
-    const participantIds = new Set((participants || []).map(row => row.player_id));
-    if (players.some(player => !participantIds.has(player.id))) {
-        throw new Error('Tous les gagnants doivent avoir participé à au moins une partie de ce tournoi.');
+    const totals = new Map();
+    for (const row of rows || []) {
+        const player = Array.isArray(row.players) ? row.players[0] : row.players;
+        if (!player) continue;
+
+        const current = totals.get(row.player_id) || {
+            playerId: row.player_id,
+            username: player.username || player.playfab_id,
+            kills: 0,
+            points: 0
+        };
+
+        current.kills += Number(row.kills || 0);
+        current.points += Number(row.total_points || 0);
+        totals.set(row.player_id, current);
     }
 
-    const { error: deleteError } = await supabase
+    const leaderboard = [...totals.values()].sort((a, b) =>
+        b.points - a.points || b.kills - a.kills || a.username.localeCompare(b.username, 'fr')
+    );
+
+    if (leaderboard.length === 0) {
+        throw new Error('Aucun participant trouvé dans les résultats importés.');
+    }
+
+    const { error: closeError } = await supabase
+        .from('tournaments')
+        .update({ status: 'closed' })
+        .eq('id', tournament.databaseId)
+        .eq('status', 'open');
+
+    if (closeError) throw closeError;
+
+    const winningPoints = leaderboard[0].points;
+    const winners = leaderboard.filter(player => player.points === winningPoints);
+
+    const { error: clearWinnersError } = await supabase
         .from('tournament_winners')
         .delete()
         .eq('tournament_id', tournament.databaseId);
 
-    if (deleteError) throw deleteError;
+    if (clearWinnersError) throw clearWinnersError;
 
-    const { error } = await supabase
+    const { error: winnersError } = await supabase
         .from('tournament_winners')
-        .insert(players.map(player => ({
+        .insert(winners.map(player => ({
             tournament_id: tournament.databaseId,
-            player_id: player.id,
-            recorded_by: recordedBy
+            player_id: player.playerId
         })));
 
-    if (error) throw error;
-    return players.length;
-}
+    if (winnersError) throw winnersError;
 
-async function closeTournament(guildId, tournamentNumber) {
-    const { data, error } = await getSupabase()
-        .from('tournaments')
-        .update({ status: 'closed' })
-        .eq('guild_id', guildId)
-        .eq('tournament_number', Number(tournamentNumber))
-        .eq('status', 'open')
-        .select('id')
-        .maybeSingle();
-
-    if (error) throw error;
-    if (!data) throw new Error('Tournoi introuvable ou déjà fermé.');
-    return data;
+    return {
+        tournament: { ...tournament, status: 'closed' },
+        participantCount: leaderboard.length,
+        leaderboard
+    };
 }
 
 module.exports = {
@@ -227,6 +247,5 @@ module.exports = {
     getTournament,
     getGuildTournaments,
     addTournamentMatch,
-    closeTournament,
-    recordTournamentWinners
+    finishTournament
 };
