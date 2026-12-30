@@ -41,7 +41,7 @@ function buildPlayerMenu(players, page, userId) {
     const rows = [new ActionRowBuilder().addComponents(select)];
 
     if (pageCount > 1) {
-        const buttons = new ActionRowBuilder().addComponents(
+        rows.push(new ActionRowBuilder().addComponents(
             new ButtonBuilder()
                 .setCustomId('profile_page:' + userId + ':' + (safePage - 1))
                 .setLabel('Précédent')
@@ -52,8 +52,7 @@ function buildPlayerMenu(players, page, userId) {
                 .setLabel('Suivant')
                 .setStyle(ButtonStyle.Secondary)
                 .setDisabled(safePage >= pageCount - 1)
-        );
-        rows.push(buttons);
+        ));
     }
 
     return {
@@ -72,7 +71,7 @@ async function showSelectedProfile(interaction, playerId) {
 
     if (playerError) throw playerError;
     if (!player) {
-        await interaction.update({
+        await interaction.editReply({
             content: 'Ce joueur est introuvable.',
             components: []
         });
@@ -111,7 +110,7 @@ async function showSelectedProfile(interaction, playerId) {
         stats: profileStats
     });
 
-    await interaction.update({
+    await interaction.editReply({
         content: 'Profil de **' + (player.username || player.playfab_id) + '**',
         components: [],
         files: [new AttachmentBuilder(image, { name: 'profile.png' })]
@@ -152,12 +151,8 @@ module.exports = {
         }
 
         if (action === 'profile_select') {
-            const playerId = interaction.values[0];
             await interaction.deferUpdate();
-            await showSelectedProfile({
-                ...interaction,
-                update: async payload => interaction.editReply(payload)
-            }, playerId);
+            await showSelectedProfile(interaction, interaction.values[0]);
         }
     }
 };
