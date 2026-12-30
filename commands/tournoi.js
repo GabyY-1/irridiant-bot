@@ -3,12 +3,14 @@ const {
     EmbedBuilder,
     PermissionFlagsBits,
     MessageFlags,
-    ChannelType
+    ChannelType,
+    AttachmentBuilder
 } = require('discord.js');
 const {
     createTournament,
     finishTournament
 } = require('../src/storage/tournaments');
+const { createLeaderboardImage } = require('../src/utils/leaderboardImage');
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -77,36 +79,24 @@ module.exports = {
             const tournamentNumber = interaction.options.getInteger('tournoi', true);
             const channel = interaction.options.getChannel('salon', true);
             const result = await finishTournament(interaction.guildId, tournamentNumber);
-            const pageSize = 25;
 
-            for (let offset = 0; offset < result.leaderboard.length; offset += pageSize) {
-                const page = result.leaderboard.slice(offset, offset + pageSize);
-                const lines = page.map((player, index) => {
-                    const rank = offset + index + 1;
-                    return '**' + rank + '.** ' + player.username + ' · ' + player.points + ' pts';
-                });
+            const image = await createLeaderboardImage({
+                tournamentName: result.tournament.name,
+                leaderboard: result.leaderboard
+            });
 
-                const embed = new EmbedBuilder()
-                    .setColor('#424242')
-                    .setTitle(result.tournament.name)
-                    .setDescription(lines.join('\n'))
-                    .setTimestamp();
+            const attachment = new AttachmentBuilder(image, {
+                name: 'leaderboard.png'
+            });
 
-                if (offset === 0) {
-                    embed.addFields({
-                        name: 'Participants',
-                        value: String(result.participantCount),
-                        inline: true
-                    });
-                    embed.setFooter({ text: 'Leaderboard final IRRIDIANT' });
-                } else {
-                    embed.setFooter({ text: 'Suite du leaderboard' });
-                }
+            await channel.send({
+                content: '**' + result.tournament.name + '**\nLeaderboard final · ' + result.participantCount + ' participants',
+                files: [attachment]
+            });
 
-                await channel.send({ embeds: [embed] });
-            }
-
-            await interaction.editReply('Le tournoi **' + result.tournament.name + '** est terminé. Le leaderboard a été publié dans ' + channel.toString() + '.');
+            await interaction.editReply(
+                'Le tournoi **' + result.tournament.name + '** est terminé. Le leaderboard a été publié dans ' + channel.toString() + '.'
+            );
         }
     }
 };
